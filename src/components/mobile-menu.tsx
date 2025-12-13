@@ -39,7 +39,7 @@ export function MobileMenu() {
             {/* Slide-out Drawer */}
             <div
                 className={cn(
-                    "fixed top-0 left-0 z-50 h-full w-72 bg-background border-r border-border/50 shadow-2xl transition-transform duration-300 ease-out md:hidden",
+                    "fixed top-0 left-0 z-50 h-full w-72 border-r border-border/50 shadow-2xl transition-transform duration-300 ease-out md:hidden bg-[#1a1a2e] dark:bg-[#0f0f1a]",
                     "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
                     isOpen ? "translate-x-0" : "-translate-x-full"
                 )}
