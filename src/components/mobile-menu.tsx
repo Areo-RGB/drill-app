@@ -39,10 +39,11 @@ export function MobileMenu() {
             {/* Slide-out Drawer */}
             <div
                 className={cn(
-                    "fixed top-0 left-0 z-50 h-full w-72 border-r border-border/50 shadow-2xl transition-transform duration-300 ease-out md:hidden bg-[#1a1a2e] dark:bg-[#0f0f1a]",
+                    "fixed top-0 left-0 z-50 h-full w-72 border-r border-border/50 shadow-2xl transition-transform duration-300 ease-out md:hidden",
                     "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
                     isOpen ? "translate-x-0" : "-translate-x-full"
                 )}
+                style={{ backgroundColor: '#0f0f1a' }}
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-4 py-4 border-b border-border/50">
