@@ -16,17 +16,17 @@ const videoItems = [
 export function VideosPage() {
   return (
     <Layout>
-      <div className="container mx-auto px-4 py-16">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold mb-4">
+      <div className="container mx-auto px-4 py-6 md:py-16">
+        <div className="text-center mb-6 md:mb-12">
+          <h1 className="text-2xl md:text-4xl font-bold mb-3 md:mb-4">
             Drilling Videos
           </h1>
-          <p className="text-xl text-muted-foreground">
+          <p className="text-base md:text-xl text-muted-foreground">
             Watch our collection of drilling operation videos.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
           {videoItems.map((item, index) => (
             <Card key={index} className="hover:shadow-lg transition-shadow">
               <CardHeader>

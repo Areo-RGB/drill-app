@@ -122,8 +122,26 @@
     }
   body {
     @apply font-sans bg-background text-foreground;
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
     }
+}
+
+/* Mobile touch optimizations */
+@media (hover: none) and (pointer: coarse) {
+  .hover\:bg-muted:active {
+    background-color: var(--muted);
+  }
+}
+
+/* Safe area support for PWA */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
