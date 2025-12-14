@@ -145,3 +145,8 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* Anatomy selected muscle highlight */
+g.selected {
+  color: oklch(0.77 0.16 70 / 0.6) !important;
+}

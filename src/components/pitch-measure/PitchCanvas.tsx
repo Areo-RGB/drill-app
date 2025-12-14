@@ -1,11 +1,14 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { type Point, type LineSegment, type FieldDimensions } from './types';
 import { IconRuler } from '@tabler/icons-react';
+import { FOOTBALL_MEASUREMENTS, HOCKEY_MEASUREMENTS } from './pitchTypes';
 
 interface PitchCanvasProps {
   lines: LineSegment[];
   onLinesChange: (lines: LineSegment[]) => void;
   dimensions: FieldDimensions;
+  pitchType: 'football' | 'hockey';
+  snapEnabled: boolean;
 }
 
 interface TransformState {
@@ -14,7 +17,7 @@ interface TransformState {
   k: number;
 }
 
-export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, dimensions }) => {
+export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, dimensions, pitchType, snapEnabled }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<SVGGElement>(null);
 
@@ -52,28 +55,390 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
     let x = (clientX - CTM.e) / CTM.a;
     let y = (clientY - CTM.f) / CTM.d;
 
-    const SNAP_THRESHOLD = 5;
+    // If snapping is disabled, just clamp to field bounds
+    if (!snapEnabled) {
+      return {
+        x: Math.max(0, Math.min(dimensions.width, x)),
+        y: Math.max(0, Math.min(dimensions.height, y))
+      };
+    }
 
-    if (Math.abs(x) < SNAP_THRESHOLD) x = 0;
-    if (Math.abs(x - dimensions.width) < SNAP_THRESHOLD) x = dimensions.width;
-    if (Math.abs(y) < SNAP_THRESHOLD) y = 0;
-    if (Math.abs(y - dimensions.height) < SNAP_THRESHOLD) y = dimensions.height;
+    const SNAP_THRESHOLD = 2; // Snap threshold in meters
+
+    // Known pitch landmarks for accurate measurements
+    const centerX = dimensions.width / 2;
+    const centerY = dimensions.height / 2;
+
+    // Build array of snap points based on pitch type
+    let snapPoints: Point[] = [
+      // Common: Corners
+      { x: 0, y: 0 },
+      { x: dimensions.width, y: 0 },
+      { x: 0, y: dimensions.height },
+      { x: dimensions.width, y: dimensions.height },
+
+      // Common: Center
+      { x: centerX, y: centerY },
+
+      // Common: Halfway line ends
+      { x: 0, y: centerY },
+      { x: dimensions.width, y: centerY },
+    ];
+
+    let snapLines: { x: number[], y: number[] };
+
+    if (pitchType === 'hockey') {
+      // Hockey-specific measurements
+      const quarterLineDistance = HOCKEY_MEASUREMENTS.quarterLineDistance; // 22.90m
+      const circleRadius = HOCKEY_MEASUREMENTS.circleRadius; // 14.63m
+      const hockeyPenaltySpot = HOCKEY_MEASUREMENTS.penaltySpotDistance; // 6.475m
+      const penaltyCornerMark = HOCKEY_MEASUREMENTS.penaltyCornerMark; // 9.14m
+      const hockeyGoalWidth = HOCKEY_MEASUREMENTS.goalWidth; // 3.66m
+      const halfField = dimensions.height / 2; // 45.70m
+
+      snapPoints = snapPoints.concat([
+        // Quarter line intersections (22.90m from goals)
+        { x: 0, y: quarterLineDistance },
+        { x: dimensions.width, y: quarterLineDistance },
+        { x: centerX, y: quarterLineDistance },
+        { x: 0, y: dimensions.height - quarterLineDistance },
+        { x: dimensions.width, y: dimensions.height - quarterLineDistance },
+        { x: centerX, y: dimensions.height - quarterLineDistance },
+
+        // Shooting circle points (14.63m radius)
+        { x: centerX - circleRadius, y: 0 },
+        { x: centerX + circleRadius, y: 0 },
+        { x: centerX - circleRadius, y: dimensions.height },
+        { x: centerX + circleRadius, y: dimensions.height },
+
+        // Penalty spots (6.475m from goal line)
+        { x: centerX, y: hockeyPenaltySpot },
+        { x: centerX, y: dimensions.height - hockeyPenaltySpot },
+
+        // Penalty corner marks (9.14m from corners)
+        { x: penaltyCornerMark, y: 0 },
+        { x: dimensions.width - penaltyCornerMark, y: 0 },
+        { x: penaltyCornerMark, y: dimensions.height },
+        { x: dimensions.width - penaltyCornerMark, y: dimensions.height },
+
+        // Goal posts (3.66m wide)
+        { x: centerX - hockeyGoalWidth / 2, y: 0 },
+        { x: centerX + hockeyGoalWidth / 2, y: 0 },
+        { x: centerX - hockeyGoalWidth / 2, y: dimensions.height },
+        { x: centerX + hockeyGoalWidth / 2, y: dimensions.height },
+
+        // === CALCULATED/DERIVED POINTS ===
+
+        // Quarter line corners (intersection with sidelines)
+        { x: 0, y: quarterLineDistance },
+        { x: dimensions.width, y: quarterLineDistance },
+
+        // Shooting circle at quarter line intersection
+        { x: centerX - circleRadius, y: quarterLineDistance },
+        { x: centerX + circleRadius, y: quarterLineDistance },
+        { x: centerX - circleRadius, y: dimensions.height - quarterLineDistance },
+        { x: centerX + circleRadius, y: dimensions.height - quarterLineDistance },
+
+        // Points along shooting circle arc (at key angles: 45°, 90°)
+        // Top circle arc points
+        { x: centerX - circleRadius * Math.cos(Math.PI / 4), y: circleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX + circleRadius * Math.cos(Math.PI / 4), y: circleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX, y: circleRadius }, // Top of arc
+        // Bottom circle arc points
+        { x: centerX - circleRadius * Math.cos(Math.PI / 4), y: dimensions.height - circleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX + circleRadius * Math.cos(Math.PI / 4), y: dimensions.height - circleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX, y: dimensions.height - circleRadius }, // Bottom of arc
+
+        // Midpoints of field sections
+        { x: centerX, y: quarterLineDistance / 2 }, // Mid between goal and quarter
+        { x: centerX, y: halfField - quarterLineDistance / 2 }, // Mid between quarter and center
+        { x: centerX, y: halfField + quarterLineDistance / 2 }, // Mid between center and quarter
+        { x: centerX, y: dimensions.height - quarterLineDistance / 2 }, // Mid between quarter and goal
+
+        // Sideline quarter points (useful for positioning)
+        { x: dimensions.width / 4, y: 0 },
+        { x: dimensions.width * 3 / 4, y: 0 },
+        { x: dimensions.width / 4, y: dimensions.height },
+        { x: dimensions.width * 3 / 4, y: dimensions.height },
+        { x: dimensions.width / 4, y: centerY },
+        { x: dimensions.width * 3 / 4, y: centerY },
+
+        // Penalty corner area (intersection of 9.14m mark with circle)
+        { x: penaltyCornerMark, y: quarterLineDistance },
+        { x: dimensions.width - penaltyCornerMark, y: quarterLineDistance },
+        { x: penaltyCornerMark, y: dimensions.height - quarterLineDistance },
+        { x: dimensions.width - penaltyCornerMark, y: dimensions.height - quarterLineDistance },
+      ]);
+
+      snapLines = {
+        x: [0, dimensions.width, centerX,
+          centerX - circleRadius, centerX + circleRadius,
+          centerX - hockeyGoalWidth / 2, centerX + hockeyGoalWidth / 2,
+          penaltyCornerMark, dimensions.width - penaltyCornerMark,
+          dimensions.width / 4, dimensions.width * 3 / 4],
+        y: [0, dimensions.height, centerY,
+          quarterLineDistance, dimensions.height - quarterLineDistance,
+          hockeyPenaltySpot, dimensions.height - hockeyPenaltySpot,
+          circleRadius, dimensions.height - circleRadius,
+          quarterLineDistance / 2, dimensions.height - quarterLineDistance / 2]
+      };
+    } else {
+      // Football-specific measurements
+      const cornerArcRadius = FOOTBALL_MEASUREMENTS.cornerArcRadius; // 1m
+      const centerCircleRadius = FOOTBALL_MEASUREMENTS.centerCircleRadius; // 9.15m
+      const penaltyWidth = FOOTBALL_MEASUREMENTS.penaltyWidth; // 40.32m
+      const penaltyDepth = FOOTBALL_MEASUREMENTS.penaltyDepth; // 16.5m
+      const goalAreaWidth = FOOTBALL_MEASUREMENTS.goalAreaWidth; // 18.32m
+      const goalAreaDepth = FOOTBALL_MEASUREMENTS.goalAreaDepth; // 5.5m
+      const penaltySpotDist = FOOTBALL_MEASUREMENTS.penaltySpotDist; // 11m
+      const goalWidth = FOOTBALL_MEASUREMENTS.goalWidth; // 7.32m
+      const penaltyArcRadius = FOOTBALL_MEASUREMENTS.penaltyArcRadius; // 9.15m
+
+      snapPoints = snapPoints.concat([
+        // Corner arc endpoints (1m radius)
+        { x: cornerArcRadius, y: 0 },
+        { x: 0, y: cornerArcRadius },
+        { x: dimensions.width - cornerArcRadius, y: 0 },
+        { x: dimensions.width, y: cornerArcRadius },
+        { x: cornerArcRadius, y: dimensions.height },
+        { x: 0, y: dimensions.height - cornerArcRadius },
+        { x: dimensions.width - cornerArcRadius, y: dimensions.height },
+        { x: dimensions.width, y: dimensions.height - cornerArcRadius },
+
+        // Center circle points (9.15m radius)
+        { x: centerX - centerCircleRadius, y: centerY },
+        { x: centerX + centerCircleRadius, y: centerY },
+        { x: centerX, y: centerY - centerCircleRadius },
+        { x: centerX, y: centerY + centerCircleRadius },
+
+        // Penalty area - top
+        { x: centerX - penaltyWidth / 2, y: 0 },
+        { x: centerX + penaltyWidth / 2, y: 0 },
+        { x: centerX - penaltyWidth / 2, y: penaltyDepth },
+        { x: centerX + penaltyWidth / 2, y: penaltyDepth },
+
+        // Penalty area - bottom
+        { x: centerX - penaltyWidth / 2, y: dimensions.height },
+        { x: centerX + penaltyWidth / 2, y: dimensions.height },
+        { x: centerX - penaltyWidth / 2, y: dimensions.height - penaltyDepth },
+        { x: centerX + penaltyWidth / 2, y: dimensions.height - penaltyDepth },
+
+        // Goal area - top
+        { x: centerX - goalAreaWidth / 2, y: 0 },
+        { x: centerX + goalAreaWidth / 2, y: 0 },
+        { x: centerX - goalAreaWidth / 2, y: goalAreaDepth },
+        { x: centerX + goalAreaWidth / 2, y: goalAreaDepth },
+
+        // Goal area - bottom
+        { x: centerX - goalAreaWidth / 2, y: dimensions.height },
+        { x: centerX + goalAreaWidth / 2, y: dimensions.height },
+        { x: centerX - goalAreaWidth / 2, y: dimensions.height - goalAreaDepth },
+        { x: centerX + goalAreaWidth / 2, y: dimensions.height - goalAreaDepth },
+
+        // Penalty spots (11m)
+        { x: centerX, y: penaltySpotDist },
+        { x: centerX, y: dimensions.height - penaltySpotDist },
+
+        // Goal posts (7.32m wide)
+        { x: centerX - goalWidth / 2, y: 0 },
+        { x: centerX + goalWidth / 2, y: 0 },
+        { x: centerX - goalWidth / 2, y: dimensions.height },
+        { x: centerX + goalWidth / 2, y: dimensions.height },
+
+        // === CALCULATED/DERIVED POINTS ===
+
+        // Center circle at 45° angles (diagonal points)
+        { x: centerX - centerCircleRadius * Math.cos(Math.PI / 4), y: centerY - centerCircleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX + centerCircleRadius * Math.cos(Math.PI / 4), y: centerY - centerCircleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX - centerCircleRadius * Math.cos(Math.PI / 4), y: centerY + centerCircleRadius * Math.sin(Math.PI / 4) },
+        { x: centerX + centerCircleRadius * Math.cos(Math.PI / 4), y: centerY + centerCircleRadius * Math.sin(Math.PI / 4) },
+
+        // Penalty arc intersection with penalty box (D arc endpoints)
+        // Top penalty area
+        { x: centerX - 7.31, y: penaltyDepth }, // Arc starts at these X coords
+        { x: centerX + 7.31, y: penaltyDepth },
+        // Bottom penalty area
+        { x: centerX - 7.31, y: dimensions.height - penaltyDepth },
+        { x: centerX + 7.31, y: dimensions.height - penaltyDepth },
+
+        // Top of penalty arc (furthest point from goal)
+        { x: centerX, y: penaltySpotDist + penaltyArcRadius },
+        { x: centerX, y: dimensions.height - penaltySpotDist - penaltyArcRadius },
+
+        // Penalty box midpoints
+        { x: centerX, y: penaltyDepth / 2 }, // Mid of top penalty area
+        { x: centerX, y: dimensions.height - penaltyDepth / 2 }, // Mid of bottom penalty area
+        { x: centerX - penaltyWidth / 4, y: penaltyDepth },
+        { x: centerX + penaltyWidth / 4, y: penaltyDepth },
+        { x: centerX - penaltyWidth / 4, y: dimensions.height - penaltyDepth },
+        { x: centerX + penaltyWidth / 4, y: dimensions.height - penaltyDepth },
+
+        // Goal area midpoints
+        { x: centerX, y: goalAreaDepth },
+        { x: centerX, y: dimensions.height - goalAreaDepth },
+
+        // Intersection of penalty box with center of field (width-wise)
+        { x: centerX - penaltyWidth / 2, y: centerY },
+        { x: centerX + penaltyWidth / 2, y: centerY },
+
+        // Field thirds (useful for tactical positioning)
+        { x: 0, y: dimensions.height / 3 },
+        { x: dimensions.width, y: dimensions.height / 3 },
+        { x: centerX, y: dimensions.height / 3 },
+        { x: 0, y: dimensions.height * 2 / 3 },
+        { x: dimensions.width, y: dimensions.height * 2 / 3 },
+        { x: centerX, y: dimensions.height * 2 / 3 },
+
+        // Field quarter widths
+        { x: dimensions.width / 4, y: 0 },
+        { x: dimensions.width * 3 / 4, y: 0 },
+        { x: dimensions.width / 4, y: dimensions.height },
+        { x: dimensions.width * 3 / 4, y: dimensions.height },
+        { x: dimensions.width / 4, y: centerY },
+        { x: dimensions.width * 3 / 4, y: centerY },
+
+        // 6-yard box corners (common reference)
+        { x: centerX - goalAreaWidth / 2, y: goalAreaDepth },
+        { x: centerX + goalAreaWidth / 2, y: goalAreaDepth },
+        { x: centerX - goalAreaWidth / 2, y: dimensions.height - goalAreaDepth },
+        { x: centerX + goalAreaWidth / 2, y: dimensions.height - goalAreaDepth },
+
+        // Corner arc 45° point (midpoint of arc curve)
+        { x: cornerArcRadius * Math.cos(Math.PI / 4), y: cornerArcRadius * Math.sin(Math.PI / 4) },
+        { x: dimensions.width - cornerArcRadius * Math.cos(Math.PI / 4), y: cornerArcRadius * Math.sin(Math.PI / 4) },
+        { x: cornerArcRadius * Math.cos(Math.PI / 4), y: dimensions.height - cornerArcRadius * Math.sin(Math.PI / 4) },
+        { x: dimensions.width - cornerArcRadius * Math.cos(Math.PI / 4), y: dimensions.height - cornerArcRadius * Math.sin(Math.PI / 4) },
+      ]);
+
+      snapLines = {
+        x: [0, dimensions.width, centerX,
+          centerX - penaltyWidth / 2, centerX + penaltyWidth / 2,
+          centerX - goalAreaWidth / 2, centerX + goalAreaWidth / 2,
+          centerX - goalWidth / 2, centerX + goalWidth / 2,
+          dimensions.width / 4, dimensions.width * 3 / 4,
+          centerX - 7.31, centerX + 7.31],
+        y: [0, dimensions.height, centerY,
+          penaltyDepth, dimensions.height - penaltyDepth,
+          goalAreaDepth, dimensions.height - goalAreaDepth,
+          penaltySpotDist, dimensions.height - penaltySpotDist,
+          penaltySpotDist + penaltyArcRadius, dimensions.height - penaltySpotDist - penaltyArcRadius,
+          dimensions.height / 3, dimensions.height * 2 / 3]
+      };
+    }
+
+    // === DYNAMIC ANCHORS FROM EXISTING MEASUREMENTS ===
+    // Add endpoints, midpoints, and line positions from already-drawn lines
+    for (const L of lines) {
+      // Endpoints
+      snapPoints.push(
+        { x: L.start.x, y: L.start.y },
+        { x: L.end.x, y: L.end.y },
+      );
+      // Midpoint
+      snapPoints.push({
+        x: (L.start.x + L.end.x) / 2,
+        y: (L.start.y + L.end.y) / 2
+      });
+      // Treat measured lines as snap-lines for alignment
+      if (L.orientation === 'vertical') {
+        snapLines.x.push(L.start.x);
+      } else {
+        snapLines.y.push(L.start.y);
+      }
+    }
+
+    // === EXTRA FRACTIONS (1/6, 1/3, 2/3, 5/6) ===
+    const fractions = [1 / 6, 1 / 3, 2 / 3, 5 / 6];
+    for (const f of fractions) {
+      const xf = dimensions.width * f;
+      const yf = dimensions.height * f;
+      // Add as snap lines
+      snapLines.x.push(xf);
+      snapLines.y.push(yf);
+      // Key intersection points
+      snapPoints.push(
+        { x: xf, y: 0 },
+        { x: xf, y: centerY },
+        { x: xf, y: dimensions.height },
+        { x: 0, y: yf },
+        { x: centerX, y: yf },
+        { x: dimensions.width, y: yf },
+      );
+    }
+
+    // Find nearest snap point
+    let nearestDist = SNAP_THRESHOLD;
+    let snappedX = x;
+    let snappedY = y;
+
+    for (const pt of snapPoints) {
+      const dist = Math.hypot(x - pt.x, y - pt.y);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        snappedX = pt.x;
+        snappedY = pt.y;
+      }
+    }
+
+    // Check if we should snap to a line instead (if not already snapped to a point)
+    if (nearestDist >= SNAP_THRESHOLD) {
+      for (const lineX of snapLines.x) {
+        if (Math.abs(x - lineX) < SNAP_THRESHOLD) {
+          snappedX = lineX;
+          break;
+        }
+      }
+      for (const lineY of snapLines.y) {
+        if (Math.abs(y - lineY) < SNAP_THRESHOLD) {
+          snappedY = lineY;
+          break;
+        }
+      }
+    }
 
     return {
-      x: Math.max(0, Math.min(dimensions.width, x)),
-      y: Math.max(0, Math.min(dimensions.height, y))
+      x: Math.max(0, Math.min(dimensions.width, snappedX)),
+      y: Math.max(0, Math.min(dimensions.height, snappedY))
     };
   };
 
   const calculateSnappedPoint = (start: Point, current: Point): Point => {
-    const dx = Math.abs(current.x - start.x);
-    const dy = Math.abs(current.y - start.y);
+    const dx = current.x - start.x;
+    const dy = current.y - start.y;
+    const len = Math.hypot(dx, dy);
 
-    if (dx > dy) {
-      return { x: current.x, y: start.y };
-    } else {
-      return { x: start.x, y: current.y };
+    if (len < 0.1) return current; // Too close, no snapping
+
+    // Normalize direction
+    const ux = dx / len;
+    const uy = dy / len;
+
+    // Allowed angles: 0° (right), 45°, 90° (up), 135°, 180°, 225°, 270°, 315°
+    const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+    let bestAngle = 0;
+    let bestDot = -1;
+
+    for (const a of angles) {
+      const rad = (a * Math.PI) / 180;
+      const ax = Math.cos(rad);
+      const ay = Math.sin(rad);
+      const dot = ux * ax + uy * ay; // Cosine similarity
+      if (dot > bestDot) {
+        bestDot = dot;
+        bestAngle = a;
+      }
     }
+
+    // Project onto the best angle direction
+    const rad = (bestAngle * Math.PI) / 180;
+    const ax = Math.cos(rad);
+    const ay = Math.sin(rad);
+    const proj = dx * ax + dy * ay; // Projection length
+
+    return {
+      x: start.x + proj * ax,
+      y: start.y + proj * ay
+    };
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -257,16 +622,94 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
 
   const centerX = dimensions.width / 2;
   const centerY = dimensions.height / 2;
-  const penaltyWidth = 40.32;
-  const penaltyDepth = 16.5;
+
+  // Football measurements
+  const penaltyWidth = FOOTBALL_MEASUREMENTS.penaltyWidth;
+  const penaltyDepth = FOOTBALL_MEASUREMENTS.penaltyDepth;
   const penaltyX = centerX - (penaltyWidth / 2);
-  const goalAreaWidth = 18.32;
-  const goalAreaDepth = 5.5;
+  const goalAreaWidth = FOOTBALL_MEASUREMENTS.goalAreaWidth;
+  const goalAreaDepth = FOOTBALL_MEASUREMENTS.goalAreaDepth;
   const goalAreaX = centerX - (goalAreaWidth / 2);
-  const penaltySpotDist = 11;
+  const penaltySpotDist = FOOTBALL_MEASUREMENTS.penaltySpotDist;
   const arcDx = 7.31;
   const arcStartX = centerX - arcDx;
   const arcEndX = centerX + arcDx;
+
+  // Hockey measurements
+  const quarterLineDistance = HOCKEY_MEASUREMENTS.quarterLineDistance;
+  const circleRadius = HOCKEY_MEASUREMENTS.circleRadius;
+  const hockeyGoalWidth = HOCKEY_MEASUREMENTS.goalWidth;
+  const hockeyPenaltySpot = HOCKEY_MEASUREMENTS.penaltySpotDistance;
+  const penaltyCornerMark = HOCKEY_MEASUREMENTS.penaltyCornerMark;
+
+  // Render football field markings
+  const renderFootballField = () => (
+    <g stroke="rgba(255,255,255,0.7)" strokeWidth="0.4" fill="none">
+      <rect x="0" y="0" width={dimensions.width} height={dimensions.height} />
+      <line x1="0" y1={centerY} x2={dimensions.width} y2={centerY} />
+      <circle cx={centerX} cy={centerY} r="9.15" />
+      <circle cx={centerX} cy={centerY} r="0.3" fill="rgba(255,255,255,0.7)" />
+
+      <rect x={penaltyX} y="0" width={penaltyWidth} height={penaltyDepth} />
+      <rect x={goalAreaX} y="0" width={goalAreaWidth} height={goalAreaDepth} />
+      <circle cx={centerX} cy={penaltySpotDist} r="0.3" fill="rgba(255,255,255,0.7)" />
+      <path d={`M ${arcStartX} ${penaltyDepth} A 9.15 9.15 0 0 0 ${arcEndX} ${penaltyDepth}`} />
+
+      <rect x={penaltyX} y={dimensions.height - penaltyDepth} width={penaltyWidth} height={penaltyDepth} />
+      <rect x={goalAreaX} y={dimensions.height - goalAreaDepth} width={goalAreaWidth} height={goalAreaDepth} />
+      <circle cx={centerX} cy={dimensions.height - penaltySpotDist} r="0.3" fill="rgba(255,255,255,0.7)" />
+      <path d={`M ${arcStartX} ${dimensions.height - penaltyDepth} A 9.15 9.15 0 0 1 ${arcEndX} ${dimensions.height - penaltyDepth}`} />
+
+      <path d="M 0 1 A 1 1 0 0 0 1 0" />
+      <path d={`M ${dimensions.width - 1} 0 A 1 1 0 0 0 ${dimensions.width} 1`} />
+      <path d={`M ${dimensions.width} ${dimensions.height - 1} A 1 1 0 0 0 ${dimensions.width - 1} ${dimensions.height}`} />
+      <path d={`M 1 ${dimensions.height} A 1 1 0 0 0 0 ${dimensions.height - 1}`} />
+
+      <path d={`M ${centerX - 3.66} 0 L ${centerX - 3.66} -1 L ${centerX + 3.66} -1 L ${centerX + 3.66} 0`} strokeWidth="0.5" />
+      <path d={`M ${centerX - 3.66} ${dimensions.height} L ${centerX - 3.66} ${dimensions.height + 1} L ${centerX + 3.66} ${dimensions.height + 1} L ${centerX + 3.66} ${dimensions.height}`} strokeWidth="0.5" />
+    </g>
+  );
+
+  // Render hockey field markings (Feldhockey-Spielfeld)
+  const renderHockeyField = () => (
+    <g stroke="rgba(255,255,255,0.7)" strokeWidth="0.4" fill="none">
+      {/* Field outline */}
+      <rect x="0" y="0" width={dimensions.width} height={dimensions.height} />
+
+      {/* Center line (Mittellinie) */}
+      <line x1="0" y1={centerY} x2={dimensions.width} y2={centerY} />
+      <circle cx={centerX} cy={centerY} r="0.3" fill="rgba(255,255,255,0.7)" />
+
+      {/* Quarter lines (Viertellinien) - 22.90m from goal lines */}
+      <line x1="0" y1={quarterLineDistance} x2={dimensions.width} y2={quarterLineDistance} strokeDasharray="1 0.5" />
+      <line x1="0" y1={dimensions.height - quarterLineDistance} x2={dimensions.width} y2={dimensions.height - quarterLineDistance} strokeDasharray="1 0.5" />
+
+      {/* Shooting circles (Schusskreis) - 14.63m radius semicircles */}
+      {/* Top circle */}
+      <path d={`M ${centerX - circleRadius} 0 A ${circleRadius} ${circleRadius} 0 0 0 ${centerX + circleRadius} 0`} />
+      <line x1={centerX - circleRadius} y1="0" x2={centerX - circleRadius} y2={circleRadius * 0.3} />
+      <line x1={centerX + circleRadius} y1="0" x2={centerX + circleRadius} y2={circleRadius * 0.3} />
+
+      {/* Bottom circle */}
+      <path d={`M ${centerX - circleRadius} ${dimensions.height} A ${circleRadius} ${circleRadius} 0 0 1 ${centerX + circleRadius} ${dimensions.height}`} />
+      <line x1={centerX - circleRadius} y1={dimensions.height} x2={centerX - circleRadius} y2={dimensions.height - circleRadius * 0.3} />
+      <line x1={centerX + circleRadius} y1={dimensions.height} x2={centerX + circleRadius} y2={dimensions.height - circleRadius * 0.3} />
+
+      {/* Penalty spots (7m-Punkt / Strafstoßpunkt) - 6.475m from goal center */}
+      <circle cx={centerX} cy={hockeyPenaltySpot} r="0.2" fill="rgba(255,255,255,0.7)" />
+      <circle cx={centerX} cy={dimensions.height - hockeyPenaltySpot} r="0.2" fill="rgba(255,255,255,0.7)" />
+
+      {/* Penalty corner marks (Strafecke) - 9.14m from corners */}
+      <line x1={penaltyCornerMark} y1="0" x2={penaltyCornerMark} y2="0.5" />
+      <line x1={dimensions.width - penaltyCornerMark} y1="0" x2={dimensions.width - penaltyCornerMark} y2="0.5" />
+      <line x1={penaltyCornerMark} y1={dimensions.height} x2={penaltyCornerMark} y2={dimensions.height - 0.5} />
+      <line x1={dimensions.width - penaltyCornerMark} y1={dimensions.height} x2={dimensions.width - penaltyCornerMark} y2={dimensions.height - 0.5} />
+
+      {/* Goals (3.66m wide) */}
+      <path d={`M ${centerX - hockeyGoalWidth / 2} 0 L ${centerX - hockeyGoalWidth / 2} -0.91 L ${centerX + hockeyGoalWidth / 2} -0.91 L ${centerX + hockeyGoalWidth / 2} 0`} strokeWidth="0.5" />
+      <path d={`M ${centerX - hockeyGoalWidth / 2} ${dimensions.height} L ${centerX - hockeyGoalWidth / 2} ${dimensions.height + 0.91} L ${centerX + hockeyGoalWidth / 2} ${dimensions.height + 0.91} L ${centerX + hockeyGoalWidth / 2} ${dimensions.height}`} strokeWidth="0.5" />
+    </g>
+  );
 
   return (
     <div
@@ -288,8 +731,8 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
         >
           <defs>
             <pattern id="grass" width="60" height="10" patternUnits="userSpaceOnUse">
-              <rect width="60" height="5" fill="#2e8b57" />
-              <rect y="5" width="60" height="5" fill="#287a4d" />
+              <rect width="60" height="5" fill={pitchType === 'hockey' ? '#1e6b3a' : '#2e8b57'} />
+              <rect y="5" width="60" height="5" fill={pitchType === 'hockey' ? '#185f32' : '#287a4d'} />
             </pattern>
             <marker id="arrow" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto">
               <path d="M0,0 L4,2 L0,4 L1,2 z" fill="#fbbf24" />
@@ -301,30 +744,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
           <rect x="-500" y="-500" width={dimensions.width + 1000} height={dimensions.height + 1000} fill="#1a1a1a" opacity="0" />
           <rect width={dimensions.width} height={dimensions.height} fill="url(#grass)" />
 
-          <g stroke="rgba(255,255,255,0.7)" strokeWidth="0.4" fill="none">
-            <rect x="0" y="0" width={dimensions.width} height={dimensions.height} />
-            <line x1="0" y1={centerY} x2={dimensions.width} y2={centerY} />
-            <circle cx={centerX} cy={centerY} r="9.15" />
-            <circle cx={centerX} cy={centerY} r="0.3" fill="rgba(255,255,255,0.7)" />
-
-            <rect x={penaltyX} y="0" width={penaltyWidth} height={penaltyDepth} />
-            <rect x={goalAreaX} y="0" width={goalAreaWidth} height={goalAreaDepth} />
-            <circle cx={centerX} cy={penaltySpotDist} r="0.3" fill="rgba(255,255,255,0.7)" />
-            <path d={`M ${arcStartX} ${penaltyDepth} A 9.15 9.15 0 0 0 ${arcEndX} ${penaltyDepth}`} />
-
-            <rect x={penaltyX} y={dimensions.height - penaltyDepth} width={penaltyWidth} height={penaltyDepth} />
-            <rect x={goalAreaX} y={dimensions.height - goalAreaDepth} width={goalAreaWidth} height={goalAreaDepth} />
-            <circle cx={centerX} cy={dimensions.height - penaltySpotDist} r="0.3" fill="rgba(255,255,255,0.7)" />
-            <path d={`M ${arcStartX} ${dimensions.height - penaltyDepth} A 9.15 9.15 0 0 1 ${arcEndX} ${dimensions.height - penaltyDepth}`} />
-
-            <path d="M 0 1 A 1 1 0 0 0 1 0" />
-            <path d={`M ${dimensions.width - 1} 0 A 1 1 0 0 0 ${dimensions.width} 1`} />
-            <path d={`M ${dimensions.width} ${dimensions.height - 1} A 1 1 0 0 0 ${dimensions.width - 1} ${dimensions.height}`} />
-            <path d={`M 1 ${dimensions.height} A 1 1 0 0 0 0 ${dimensions.height - 1}`} />
-
-            <path d={`M ${centerX - 3.66} 0 L ${centerX - 3.66} -1 L ${centerX + 3.66} -1 L ${centerX + 3.66} 0`} strokeWidth="0.5" />
-            <path d={`M ${centerX - 3.66} ${dimensions.height} L ${centerX - 3.66} ${dimensions.height + 1} L ${centerX + 3.66} ${dimensions.height + 1} L ${centerX + 3.66} ${dimensions.height}`} strokeWidth="0.5" />
-          </g>
+          {pitchType === 'football' ? renderFootballField() : renderHockeyField()}
 
           {lines.map((line) => {
             const midX = (line.start.x + line.end.x) / 2;
@@ -347,8 +767,6 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
                   y2={line.end.y}
                   stroke="#fbbf24"
                   strokeWidth="0.4"
-                  markerEnd="url(#arrow)"
-                  markerStart="url(#circle)"
                 />
                 <rect
                   x={midX - 2.5}
