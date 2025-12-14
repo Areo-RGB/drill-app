@@ -194,6 +194,10 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
       const goalWidth = FOOTBALL_MEASUREMENTS.goalWidth; // 7.32m
       const penaltyArcRadius = FOOTBALL_MEASUREMENTS.penaltyArcRadius; // 9.15m
 
+      // Use precise calculation for arc intersection
+      // x^2 + (16.5 - 11)^2 = 9.15^2  => x^2 + 5.5^2 = 9.15^2
+      const arcIntersectX = Math.sqrt(Math.pow(9.15, 2) - Math.pow(5.5, 2)); // ~7.3125
+
       snapPoints = snapPoints.concat([
         // Corner arc endpoints (1m radius)
         { x: cornerArcRadius, y: 0 },
@@ -253,13 +257,13 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
         { x: centerX - centerCircleRadius * Math.cos(Math.PI / 4), y: centerY + centerCircleRadius * Math.sin(Math.PI / 4) },
         { x: centerX + centerCircleRadius * Math.cos(Math.PI / 4), y: centerY + centerCircleRadius * Math.sin(Math.PI / 4) },
 
-        // Penalty arc intersection with penalty box (D arc endpoints)
+        // Penalty arc intersection with penalty box (D arc endpoints) - [USER REQUESTED]
         // Top penalty area
-        { x: centerX - 7.31, y: penaltyDepth }, // Arc starts at these X coords
-        { x: centerX + 7.31, y: penaltyDepth },
+        { x: centerX - arcIntersectX, y: penaltyDepth },
+        { x: centerX + arcIntersectX, y: penaltyDepth },
         // Bottom penalty area
-        { x: centerX - 7.31, y: dimensions.height - penaltyDepth },
-        { x: centerX + 7.31, y: dimensions.height - penaltyDepth },
+        { x: centerX - arcIntersectX, y: dimensions.height - penaltyDepth },
+        { x: centerX + arcIntersectX, y: dimensions.height - penaltyDepth },
 
         // Top of penalty arc (furthest point from goal)
         { x: centerX, y: penaltySpotDist + penaltyArcRadius },
@@ -316,7 +320,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
           centerX - goalAreaWidth / 2, centerX + goalAreaWidth / 2,
           centerX - goalWidth / 2, centerX + goalWidth / 2,
           dimensions.width / 4, dimensions.width * 3 / 4,
-          centerX - 7.31, centerX + 7.31],
+          centerX - arcIntersectX, centerX + arcIntersectX],
         y: [0, dimensions.height, centerY,
           penaltyDepth, dimensions.height - penaltyDepth,
           goalAreaDepth, dimensions.height - goalAreaDepth,
@@ -644,20 +648,20 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
 
   // Render football field markings
   const renderFootballField = () => (
-    <g stroke="rgba(255,255,255,0.7)" strokeWidth="0.4" fill="none">
+    <g stroke="#ffffff" strokeWidth="0.4" fill="none" opacity="0.7">
       <rect x="0" y="0" width={dimensions.width} height={dimensions.height} />
       <line x1="0" y1={centerY} x2={dimensions.width} y2={centerY} />
       <circle cx={centerX} cy={centerY} r="9.15" />
-      <circle cx={centerX} cy={centerY} r="0.3" fill="rgba(255,255,255,0.7)" />
+      <circle cx={centerX} cy={centerY} r="0.3" fill="#ffffff" />
 
       <rect x={penaltyX} y="0" width={penaltyWidth} height={penaltyDepth} />
       <rect x={goalAreaX} y="0" width={goalAreaWidth} height={goalAreaDepth} />
-      <circle cx={centerX} cy={penaltySpotDist} r="0.3" fill="rgba(255,255,255,0.7)" />
+      <circle cx={centerX} cy={penaltySpotDist} r="0.3" fill="#ffffff" />
       <path d={`M ${arcStartX} ${penaltyDepth} A 9.15 9.15 0 0 0 ${arcEndX} ${penaltyDepth}`} />
 
       <rect x={penaltyX} y={dimensions.height - penaltyDepth} width={penaltyWidth} height={penaltyDepth} />
       <rect x={goalAreaX} y={dimensions.height - goalAreaDepth} width={goalAreaWidth} height={goalAreaDepth} />
-      <circle cx={centerX} cy={dimensions.height - penaltySpotDist} r="0.3" fill="rgba(255,255,255,0.7)" />
+      <circle cx={centerX} cy={dimensions.height - penaltySpotDist} r="0.3" fill="#ffffff" />
       <path d={`M ${arcStartX} ${dimensions.height - penaltyDepth} A 9.15 9.15 0 0 1 ${arcEndX} ${dimensions.height - penaltyDepth}`} />
 
       <path d="M 0 1 A 1 1 0 0 0 1 0" />
@@ -672,13 +676,13 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
 
   // Render hockey field markings (Feldhockey-Spielfeld)
   const renderHockeyField = () => (
-    <g stroke="rgba(255,255,255,0.7)" strokeWidth="0.4" fill="none">
+    <g stroke="#ffffff" strokeWidth="0.4" fill="none" opacity="0.7">
       {/* Field outline */}
       <rect x="0" y="0" width={dimensions.width} height={dimensions.height} />
 
       {/* Center line (Mittellinie) */}
       <line x1="0" y1={centerY} x2={dimensions.width} y2={centerY} />
-      <circle cx={centerX} cy={centerY} r="0.3" fill="rgba(255,255,255,0.7)" />
+      <circle cx={centerX} cy={centerY} r="0.3" fill="#ffffff" />
 
       {/* Quarter lines (Viertellinien) - 22.90m from goal lines */}
       <line x1="0" y1={quarterLineDistance} x2={dimensions.width} y2={quarterLineDistance} strokeDasharray="1 0.5" />
@@ -714,7 +718,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full bg-slate-900 overflow-hidden touch-none"
+      className="relative w-full h-full bg-background overflow-hidden touch-none"
       onWheel={handleWheel}
       onContextMenu={handleContextMenu}
     >
@@ -742,7 +746,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({ lines, onLinesChange, 
             </marker>
           </defs>
           <rect x="-500" y="-500" width={dimensions.width + 1000} height={dimensions.height + 1000} fill="#1a1a1a" opacity="0" />
-          <rect width={dimensions.width} height={dimensions.height} fill="url(#grass)" />
+          <rect x="-2" y="-2" width={dimensions.width + 4} height={dimensions.height + 4} fill="url(#grass)" />
 
           {pitchType === 'football' ? renderFootballField() : renderHockeyField()}
 

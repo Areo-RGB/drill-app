@@ -2,6 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FrontBody } from './FrontBody';
 import { BackBody } from './BackBody';
+
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
@@ -22,6 +23,46 @@ export const Anatomy = () => {
 
     const MIN_SCALE = 0.5;
     const MAX_SCALE = 4;
+
+    // Muscle breakdown data - maps muscle IDs to their component muscles
+    const muscleBreakdown: Record<string, string[]> = {
+        'inner-thigh': ['Adductor Magnus', 'Adductor Longus', 'Adductor Brevis', 'Gracilis', 'Pectineus'],
+        'outer-quadricep': ['Vastus Lateralis'],
+        'inner-quadricep': ['Vastus Medialis'],
+        'rectus-femoris': ['Rectus Femoris'],
+        'upper-pectoralis': ['Pectoralis Major (Clavicular Head)'],
+        'mid-lower-pectoralis': ['Pectoralis Major (Sternal Head)', 'Pectoralis Minor'],
+        'anterior-deltoid': ['Anterior Deltoid'],
+        'lateral-deltoid': ['Lateral Deltoid'],
+        'posterior-deltoid': ['Posterior Deltoid'],
+        'long-head-bicep': ['Biceps Brachii (Long Head)'],
+        'short-head-bicep': ['Biceps Brachii (Short Head)'],
+        'long-head-triceps': ['Triceps Brachii (Long Head)'],
+        'lateral-head-triceps': ['Triceps Brachii (Lateral Head)'],
+        'medial-head-triceps': ['Triceps Brachii (Medial Head)'],
+        'upper-trapezius': ['Upper Trapezius'],
+        'traps-middle': ['Middle Trapezius'],
+        'lower-trapezius': ['Lower Trapezius'],
+        'lats': ['Latissimus Dorsi'],
+        'upper-abdominals': ['Rectus Abdominis (Upper)'],
+        'lower-abdominals': ['Rectus Abdominis (Lower)'],
+        'obliques': ['External Obliques', 'Internal Obliques'],
+        'lowerback': ['Erector Spinae', 'Quadratus Lumborum'],
+        'gluteus-maximus': ['Gluteus Maximus'],
+        'gluteus-medius': ['Gluteus Medius', 'Gluteus Minimus'],
+        'lateral-hamstrings': ['Biceps Femoris'],
+        'medial-hamstrings': ['Semitendinosus', 'Semimembranosus'],
+        'gastrocnemius': ['Gastrocnemius (Medial Head)', 'Gastrocnemius (Lateral Head)'],
+        'soleus': ['Soleus'],
+        'tibialis': ['Tibialis Anterior'],
+        'wrist-flexors': ['Flexor Carpi Radialis', 'Flexor Carpi Ulnaris', 'Palmaris Longus'],
+        'wrist-extensors': ['Extensor Carpi Radialis', 'Extensor Carpi Ulnaris'],
+        'neck': ['Sternocleidomastoid', 'Scalenes', 'Levator Scapulae'],
+        'groin': ['Hip Flexors', 'Iliopsoas'],
+        'feet': ['Plantar Fascia', 'Intrinsic Foot Muscles'],
+        'hands': ['Thenar Muscles', 'Hypothenar Muscles', 'Intrinsic Hand Muscles'],
+
+    };
 
     const handleMuscleClick = (id: string) => {
         const formattedId = id.replace(/-/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
@@ -207,13 +248,29 @@ export const Anatomy = () => {
                     <div className="bg-card rounded-xl border p-6 shadow-sm">
                         <h3 className="text-sm font-medium text-muted-foreground mb-2">Selected Muscle</h3>
                         {selectedMuscle ? (
-                            <div className="space-y-2">
+                            <div className="space-y-3">
                                 <p className="text-2xl font-bold text-primary">{selectedMuscle}</p>
+
+                                {/* Muscle breakdown */}
+                                {muscleBreakdown[selectedMuscleId || ''] && (
+                                    <div className="space-y-1.5">
+                                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Main Muscles</p>
+                                        <ul className="space-y-1">
+                                            {muscleBreakdown[selectedMuscleId || ''].map((muscle, idx) => (
+                                                <li key={idx} className="text-sm text-foreground flex items-center gap-2">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-primary/60"></span>
+                                                    {muscle}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
                                 <p className="text-sm text-muted-foreground">
                                     Select exercises targeting the {selectedMuscle.toLowerCase()}.
                                 </p>
                                 <Button
-                                    className="w-full mt-4"
+                                    className="w-full mt-2"
                                     onClick={() => {
                                         const muscleId = selectedMuscle.toLowerCase().replace(/ /g, '-');
                                         navigate(`/exercises/${muscleId}`);

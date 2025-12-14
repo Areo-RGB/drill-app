@@ -7,7 +7,7 @@ import { type LineSegment } from '@/components/pitch-measure/types';
 import { PITCH_TYPES, type PitchConfig } from '@/components/pitch-measure/pitchTypes';
 import { ModeToggle } from '@/components/mode-toggle';
 import { MobileMenu } from '@/components/mobile-menu';
-import { IconRuler, IconTrash, IconArrowBackUp, IconGripVertical, IconMagnet } from '@tabler/icons-react';
+import { IconRuler, IconTrash, IconArrowBackUp, IconGripVertical, IconMagnet, IconBallFootball, IconBallTennis } from '@tabler/icons-react';
 
 export function PitchMeasurePage() {
   const [lines, setLines] = useState<LineSegment[]>([]);
@@ -88,7 +88,7 @@ export function PitchMeasurePage() {
   }, []);
 
   return (
-    <div className="fixed inset-0 w-screen h-screen bg-slate-950 overflow-hidden">
+    <div className="fixed inset-0 w-screen h-screen bg-background overflow-hidden">
       {/* Main Full Screen Canvas */}
       <PitchCanvas
         lines={lines}
@@ -99,10 +99,10 @@ export function PitchMeasurePage() {
       />
 
       {/* Header Overlay */}
-      <header className="absolute top-0 left-0 right-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10">
+      <header className="absolute top-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-b border-border">
         <div className="px-4 py-3 flex items-center justify-between">
           <MobileMenu />
-          <Link to="/" className="text-lg font-bold text-white">
+          <Link to="/" className="text-lg font-bold text-foreground">
             Drill App
           </Link>
           <ModeToggle />
@@ -120,63 +120,59 @@ export function PitchMeasurePage() {
           transition: isDragging ? 'none' : 'transform 0.15s ease-out'
         }}
       >
-        <Card className="min-w-[180px] bg-slate-900/90 backdrop-blur-xl border-white/10 shadow-2xl">
+        <Card className="min-w-[140px] bg-card/90 backdrop-blur-xl border-border shadow-2xl">
           {/* Drag Handle */}
           <div
-            className="flex items-center justify-center py-1.5 cursor-grab active:cursor-grabbing border-b border-white/5 hover:bg-white/5 transition-colors rounded-t-xl"
+            className="flex items-center justify-center py-1.5 cursor-grab active:cursor-grabbing border-b border-border hover:bg-muted/50 transition-colors rounded-t-xl"
             onPointerDown={handleDragStart}
             onPointerMove={handleDragMove}
             onPointerUp={handleDragEnd}
             onPointerCancel={handleDragEnd}
           >
-            <IconGripVertical className="w-4 h-4 text-slate-500" />
+            <IconGripVertical className="w-4 h-4 text-muted-foreground" />
           </div>
 
-          <CardContent className="p-4 pt-3">
-            {/* Pitch Type Switcher */}
+          <CardContent className="p-3">
+            {/* Pitch Type Switcher & Snap - Row */}
             <div className="flex gap-1.5 mb-3">
               {PITCH_TYPES.map((pitch) => (
                 <button
                   key={pitch.id}
                   onClick={() => handlePitchChange(pitch)}
                   className={`
-                    flex-1 px-2 py-1.5 rounded-lg text-sm font-medium transition-all
-                    flex items-center justify-center gap-1.5
+                    w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-sm
                     ${selectedPitch.id === pitch.id
-                      ? 'bg-green-600/80 text-white shadow-lg'
-                      : 'bg-slate-800/60 text-slate-400 hover:bg-slate-700/60 hover:text-slate-200'}
+                      ? 'bg-primary text-primary-foreground shadow-md scale-105'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground hover:scale-105'}
                   `}
-                  title={`${pitch.name} (${pitch.dimensions.width}×${pitch.dimensions.height}m)`}
+                  title={pitch.name}
                 >
-                  <span className="text-base">{pitch.icon}</span>
-                  <span className="text-xs">{pitch.name}</span>
+                  {pitch.type === 'football' ? <IconBallFootball className="w-5 h-5" /> : <IconBallTennis className="w-5 h-5" />}
                 </button>
               ))}
+
+              <div className="w-px bg-border mx-1" />
+
+              <button
+                onClick={() => setSnapEnabled(!snapEnabled)}
+                className={`
+                  w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-sm
+                  ${snapEnabled
+                    ? 'bg-green-600 text-white shadow-md scale-105'
+                    : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground hover:scale-105'}
+                `}
+                title={snapEnabled ? 'Snap ON' : 'Snap OFF'}
+              >
+                <IconMagnet className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Snap Toggle */}
-            <button
-              onClick={() => setSnapEnabled(!snapEnabled)}
-              className={`
-                w-full px-2 py-1.5 rounded-lg text-xs font-medium transition-all mb-3
-                flex items-center justify-center gap-1.5
-                ${snapEnabled
-                  ? 'bg-amber-600/80 text-white shadow-lg'
-                  : 'bg-slate-800/60 text-slate-400 hover:bg-slate-700/60 hover:text-slate-200'}
-              `}
-              title={snapEnabled ? 'Snap to landmarks enabled' : 'Snap to landmarks disabled'}
-            >
-              <IconMagnet className="w-3.5 h-3.5" />
-              <span>Snap {snapEnabled ? 'ON' : 'OFF'}</span>
-            </button>
-
-            <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">
-              <IconRuler className="w-4 h-4 text-green-500" />
-              <span>Total Distance</span>
-            </div>
-            <div className="text-5xl font-sans font-bold text-white tracking-tight">
-              {totalDistance.toFixed(2)}
-              <span className="text-xl text-slate-500 ml-2 font-medium">m</span>
+            <div className="flex items-center gap-2 justify-center pt-1">
+              <IconRuler className="w-5 h-5 text-primary" />
+              <div className="text-3xl font-sans font-bold text-foreground tracking-tight">
+                {totalDistance.toFixed(2)}
+              </div>
+              <span className="text-sm text-muted-foreground font-medium self-end mb-1">m</span>
             </div>
           </CardContent>
         </Card>
@@ -187,9 +183,9 @@ export function PitchMeasurePage() {
         <Button
           onClick={handleUndo}
           disabled={lines.length === 0}
-          variant="outline"
+          variant="secondary"
           size="lg"
-          className="flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700/90 border-white/10 text-white backdrop-blur-md rounded-full"
+          className="flex items-center gap-2 backdrop-blur-md rounded-full shadow-lg"
         >
           <IconArrowBackUp className="w-5 h-5" />
           Undo
@@ -198,9 +194,9 @@ export function PitchMeasurePage() {
         <Button
           onClick={handleClear}
           disabled={lines.length === 0}
-          variant="outline"
+          variant="destructive"
           size="lg"
-          className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border-red-500/20 backdrop-blur-md rounded-full"
+          className="flex items-center gap-2 backdrop-blur-md rounded-full shadow-lg"
         >
           <IconTrash className="w-5 h-5" />
           Clear
